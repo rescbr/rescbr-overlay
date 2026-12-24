@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+
+description="Ferron web server"
+command="/usr/sbin/ferron"
+command_args="${FERRON_OPTS:--c /etc/ferron.kdl}"
+command_user="${FERRON_USER:-ferron}"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need net
+	after logger
+}
+
+start_pre() {
+	checkpath --directory --owner "${command_user}:${command_user}" --mode 0755 /run/ferron
+	ulimit -n 12000
+}
+
+reload() {
+	ebegin "Reloading ${description}"
+	start-stop-daemon --signal HUP --pidfile "${pidfile}"
+	eend $?
+}

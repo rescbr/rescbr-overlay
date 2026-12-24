@@ -99,12 +99,30 @@ src_prepare() {
 	sed -i -e 's#{ROCM_DIR}/lib\(64\)\?\(["/]\)#{ROCM_DIR}/'"$(get_libdir)"'\2#g' \
 		-e 's#{ROCM_DIR}/lib64/python#{ROCM_DIR}/lib/python#g' \
 		source/bin/*.py || die
+	# the python modules are installed below <libdir>/pythonX.Y, which is
+	# not the site-packages directory on gentoo
+	local pysite="$(python_get_sitedir)"
+	sed -i \
+		-e "s#\${CMAKE_INSTALL_LIBDIR}/python\${Python3_VERSION_MAJOR}\.\${Python3_VERSION_MINOR}/site-packages#${pysite}#g" \
+		-e "s#\${CMAKE_INSTALL_LIBDIR}/python3/site-packages#${pysite}#g" \
+		source/lib/python/utilities.cmake || die
 	cmake_src_prepare
+}
+
+src_install() {
+	cmake_src_install
+
+	# libgotcha is a runtime dependency of the python rocpd module (found via
+	# the default loader path), not a dlopen'ed tool library
+	mv "${ED}/usr/$(get_libdir)/${PN}"/libgotcha.so* "${ED}/usr/$(get_libdir)/" || die
+
+	# test suites are installed regardless of ROCPROFILER_BUILD_TESTS
+	rm -r "${ED}/usr/share/${PN}/tests" || die
 }
 
 src_configure() {
 	local mycmakeargs=(
-		-DCMAKE_INSTALL_PYTHONDIR="$(python_get_sitedir)"
+		-DCMAKE_INSTALL_PYTHONDIR="${EPREFIX}/usr/lib/python${EPYTHON#python}/site-packages"
 		-DCMAKE_SKIP_INSTALL_RPATH=ON
 		# no tests / samples / benchmarks
 		-DBUILD_TESTING=OFF
